@@ -1,29 +1,38 @@
 import "./App.css";
-import { useReducer, createContext, useRef } from "react";
+import { useReducer, createContext, useRef, useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import EditTransaction from "./pages/EditTransaction";
 import NewTransction from "./pages/NewTransaction";
 
 const reducer = (transactions, action) => {
+  let nextTransactions;
+
   switch (action.type) {
     case "INIT":
       // transactions (state) 초기화
       // action.data로 transaction state 값 교체
       return action.data;
     case "CREATE":
-      return [action.data, ...transactions];
+      nextTransactions = [action.data, ...transactions];
+      break;
     case "UPDATE":
-      return transactions.map((transaction) =>
+      nextTransactions = transactions.map((transaction) =>
         transaction.id === action.data.id ? action.data : transaction
       );
+      break;
     case "DELETE":
-      return transactions.filter((transaction) => transaction.id !== action.id);
+      nextTransactions = transactions.filter(
+        (transaction) => transaction.id !== action.id
+      );
+      break;
     default:
       return transactions;
   }
+  localStorage.setItem("transactions", JSON.stringify(nextTransactions));
+  return nextTransactions;
 };
-const now = Date.now();
+// const now = Date.now();
 // const mockData = [
 //   {
 //     id: 0,
@@ -55,8 +64,36 @@ export const TransactionStateContext = createContext();
 export const TransactionDispatchContext = createContext();
 
 function App() {
+  const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useReducer(reducer, []);
-  const idRef = useRef(3);
+  const idRef = useRef(0);
+
+  useEffect(() => {
+    const storedData = localStorage.getItem("transactions");
+    if (!storedData) {
+      setLoading(false);
+      return;
+    }
+    const parsedData = JSON.parse(storedData);
+    if (!Array.isArray(parsedData)) {
+      setLoading(false);
+      return;
+    }
+    let maxId = 0;
+    parsedData.forEach((item) => {
+      if (Number(item.id) > maxId) {
+        maxId = Number(item.id);
+      }
+    });
+
+    idRef.current = maxId + 1;
+
+    setTransactions({
+      type: "INIT",
+      data: parsedData,
+    });
+    setLoading(false);
+  }, []);
 
   const onCreateTransaction = ({ name, amount, type, category, date }) => {
     setTransactions({
@@ -83,6 +120,9 @@ function App() {
       id,
     });
   };
+  if (loading) {
+    return <div>데이터 로딩 중입니다...</div>;
+  }
   return (
     <>
       <TransactionStateContext.Provider value={transactions}>
